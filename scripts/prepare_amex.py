@@ -24,6 +24,7 @@ from riskembed.evaluation.splits import holdout_mask, make_client_split
 
 
 def main() -> None:
+    """Prepare splits and statement histories. / Готовит выборки и истории выписок."""
     cfg = load_config()
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -34,6 +35,7 @@ def main() -> None:
     for d in (work, rep_dir):
         d.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    # Log elapsed time. / Выводит прошедшее время.
     log = lambda m: print(f"[{time.time() - t0:6.1f}s] {m}", flush=True)  # noqa: E731
 
     con = duckdb.connect()

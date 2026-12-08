@@ -16,6 +16,7 @@ from riskembed.evaluation.metrics import paired_gini_delta_bootstrap
 
 
 def clean_json(value):
+    """Replace nonfinite values with null. / Заменяет неконечные значения на null."""
     if isinstance(value, dict):
         return {k: clean_json(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -26,6 +27,7 @@ def clean_json(value):
 
 
 def main():
+    """Build experiment reports. / Формирует отчёты эксперимента."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()

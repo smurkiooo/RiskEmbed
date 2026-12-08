@@ -18,6 +18,7 @@ from riskembed.models.supervised import StatementClassifier, SupervisedConfig, f
 
 
 def main():
+    """Train with shuffled labels. / Обучает модель на перемешанных метках."""
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', choices=['quick', 'full'], default='quick')
     args = parser.parse_args()
@@ -40,6 +41,7 @@ def main():
         encoder=CausalSequenceEncoder(StatementTokenizer(vocab,cfg.amex.encoder.d_model),EncoderConfig(**dict(cfg.amex.encoder)))
         model=StatementClassifier(encoder)
         trained=fit_classifier(model,store,idx[rows['train']],y['train'],idx[rows['valid']],y['valid'],
+                               # Mute training logs. / Отключает журнал обучения.
                                SupervisedConfig(epochs=2,batch_size=128,seed=seed),log=lambda _:None)
         prediction=predict_classifier(model,store,idx[rows['test']])
         results.append({'seed':seed,'validation_auc':trained['best_valid_auc'],'test_auc':auc(y['test'],prediction)})

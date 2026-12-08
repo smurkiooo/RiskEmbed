@@ -15,6 +15,7 @@ from riskembed.models.supervised import StatementClassifier, predict_classifier
 
 
 def main():
+    """Score customers with saved weights. / Оценивает клиентов по сохранённым весам."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)

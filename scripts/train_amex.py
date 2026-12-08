@@ -29,12 +29,12 @@ LAST_DATE = pd.Timestamp("2018-03-31")
 
 
 def agg_files(path) -> list:
-    """Витрина лежит директорией партиций (или одним файлом — совместимость со старыми прогонами)."""
+    """Find aggregate partitions. / Находит части таблицы агрегатов."""
     return sorted(path.glob("*.parquet")) if path.is_dir() else [path.with_suffix(".parquet")]
 
 
 def pretrain_stage(cfg, a, args, labels, art, log) -> None:
-    """Этап 1 (torch): CoLES+VICReg для каждого варианта + эмбеддинги на последнюю дату и на сдвинутый срез."""
+    """Pretrain or reuse each encoder. / Предобучает или загружает каждый энкодер."""
     import torch
 
     from riskembed.encoder.asof import embed_asof
@@ -107,6 +107,7 @@ def pretrain_stage(cfg, a, args, labels, art, log) -> None:
 
 
 def main() -> None:
+    """Run pretraining or boosting. / Запускает предобучение или бустинг."""
     cfg = load_config()
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -128,6 +129,7 @@ def main() -> None:
     art.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    # Log elapsed time. / Выводит прошедшее время.
     log = lambda m: print(f"[{args.stage:8s} {time.time() - t0:7.1f}s] {m}", flush=True)  # noqa: E731
 
     labels = pd.read_parquet(work / "labels.parquet")
@@ -149,7 +151,7 @@ def main() -> None:
     row_of = pd.Series(np.arange(n), index=labels[ID_COL].to_numpy())
 
     def load_agg(parts: list, X: np.ndarray, row_pos: np.ndarray | None = None) -> None:
-        """Колонки витрины (одна или несколько партиций) → столбцы 0..len(agg_names) матрицы X."""
+        """Align aggregates by customer. / Выравнивает агрегаты по клиентам."""
         for part in parts:
             pf = pq.ParquetFile(part)
             ids = pf.read(columns=[ID_COL]).column(0).to_numpy(zero_copy_only=False)
@@ -198,6 +200,7 @@ def main() -> None:
     results, test_scores, shift_scores = [], {}, {}
 
     def predict(model, M, rows, cols):
+        """Score rows in batches. / Оценивает строки пакетами."""
         res = np.empty(len(rows), dtype=np.float64)
         for s in range(0, len(rows), 50_000):
             r = rows[s : s + 50_000]
@@ -258,7 +261,9 @@ def main() -> None:
 
 
 def write_report(out, res, pretrain_report, labels, has_shift, a, quick) -> None:
+    """Write the boosting report. / Записывает отчёт о бустинге."""
     def fmt_delta(r, key, lo, hi):
+        """Format a difference and interval. / Форматирует разницу и интервал."""
         return "—" if pd.isna(r.get(key)) else f"{r[key]:+.4f} [{r[lo]:+.4f}; {r[hi]:+.4f}]"
 
     lines = [

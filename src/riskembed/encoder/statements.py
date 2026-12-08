@@ -28,13 +28,16 @@ class TabularVocab:
 
     @property
     def num_levels(self) -> list[int]:
+        """Count numeric bins. / Считает числовые интервалы."""
         return [len(e) + 1 for e in self.num_edges]
 
     @property
     def cat_sizes(self) -> list[int]:
+        """Count categories including unknowns. / Считает категории с учётом неизвестной."""
         return [len(m) + 1 for m in self.cat_maps]
 
     def save(self, path: str | Path) -> None:
+        """Save the fitted vocabulary. / Сохраняет обученный словарь."""
         Path(path).write_text(json.dumps({
             "num_cols": self.num_cols, "cat_cols": self.cat_cols, "num_edges": self.num_edges,
             "cat_maps": [{str(k): v for k, v in m.items()} for m in self.cat_maps],
@@ -42,12 +45,14 @@ class TabularVocab:
 
     @classmethod
     def load(cls, path: str | Path) -> "TabularVocab":
+        """Restore the fitted vocabulary. / Восстанавливает обученный словарь."""
         raw = json.loads(Path(path).read_text())
         return cls(raw["num_cols"], raw["cat_cols"], raw["num_edges"],
                    [{int(float(k)): v for k, v in m.items()} for m in raw["cat_maps"]])
 
 
 def quantile_edges(x: np.ndarray, max_levels: int = MAX_LEVELS) -> list[float]:
+    """Compute numeric bin boundaries. / Вычисляет границы числовых интервалов."""
     x = x[~np.isnan(x)]
     if len(x) == 0:
         return []
@@ -59,6 +64,7 @@ def quantile_edges(x: np.ndarray, max_levels: int = MAX_LEVELS) -> list[float]:
 
 
 def encode_numeric(x: np.ndarray, edges: list[float]) -> np.ndarray:
+    """Encode numeric bins and missing values. / Кодирует числовые интервалы и пропуски."""
     codes = np.searchsorted(np.asarray(edges, dtype=np.float64), x, side="right") + 1
     codes[np.isnan(x)] = 0
     return codes.astype(np.uint8)
@@ -75,17 +81,21 @@ class StatementStore:
     cat_idx: np.ndarray  # [S, n_cat] int16
 
     def __len__(self) -> int:
+        """Count customer histories. / Считает истории клиентов."""
         return len(self.client_ids)
 
     def client(self, i: int) -> dict[str, np.ndarray]:
+        """Slice one customer's history. / Извлекает историю одного клиента."""
         a, b = self.day_offsets[i], self.day_offsets[i + 1]
         return {"client_id": int(self.client_ids[i]), "days": self.days[a:b],
                 "num_codes": self.num_codes[a:b], "cat_idx": self.cat_idx[a:b]}
 
     def index_of(self) -> dict[int, int]:
+        """Map customer IDs to positions. / Сопоставляет идентификаторы клиентов с позициями."""
         return {int(c): i for i, c in enumerate(self.client_ids)}
 
     def save(self, directory: str | Path) -> None:
+        """Save statement arrays. / Сохраняет массивы выписок."""
         d = Path(directory)
         d.mkdir(parents=True, exist_ok=True)
         for k, v in self.__dict__.items():
@@ -93,16 +103,19 @@ class StatementStore:
 
     @classmethod
     def load(cls, directory: str | Path, mmap: bool = True) -> "StatementStore":
+        """Load statement arrays. / Загружает массивы выписок."""
         d = Path(directory)
         mode = "r" if mmap else None
         return cls(**{k: np.load(d / f"{k}.npy", mmap_mode=mode) for k in cls.__dataclass_fields__})
 
 
 def crop_statements(c: dict[str, np.ndarray], a: int, b: int) -> dict[str, np.ndarray]:
+    """Slice aligned statement arrays. / Вырезает общий отрезок массивов выписок."""
     return {"client_id": c["client_id"], "days": c["days"][a:b], "num_codes": c["num_codes"][a:b], "cat_idx": c["cat_idx"][a:b]}
 
 
 def _read_column(pf: pq.ParquetFile, name: str) -> np.ndarray:
+    """Read a column and normalize missing values. / Читает столбец и нормализует пропуски."""
     col = pf.read(columns=[name]).column(0)
     arr = col.to_numpy(zero_copy_only=False).astype(np.float32)
     if pa.types.is_integer(col.type):
@@ -114,7 +127,7 @@ def build_statement_store(
     parquet_path: str | Path, train_client_ids: set[int] | np.ndarray, sample_rows: int = 1_000_000, seed: int = 0,
     columns: list[str] | None = None, vocab: TabularVocab | None = None,
 ) -> tuple[StatementStore, TabularVocab]:
-    """Строит store и словарь. Квантили и категории — только по выпискам train-клиентов."""
+    """Pack sorted customer histories. / Упаковывает отсортированные истории клиентов."""
     pf = pq.ParquetFile(parquet_path)
     all_cols = [f.name for f in pf.schema_arrow]
     feat_cols = vocab.num_cols + vocab.cat_cols if vocab else (columns or [c for c in all_cols if c not in (ID_COL, DATE_COL)])
@@ -171,6 +184,7 @@ class StatementTokenizer(nn.Module):
     """Выписка → токен: Linear([ранги, флаги пропуска]) + сумма эмбеддингов категорий → LayerNorm."""
 
     def __init__(self, vocab: TabularVocab, d: int):
+        """Initialize statement feature projections. / Задаёт проекции признаков выписки."""
         super().__init__()
         self.register_buffer("levels", torch.tensor(vocab.num_levels, dtype=torch.float32).clamp_min(1))
         self.num_proj = nn.Linear(2 * len(vocab.num_cols), d)
@@ -181,6 +195,7 @@ class StatementTokenizer(nn.Module):
 
     def forward(self, batch: dict[str, torch.Tensor], B: int = 0, T: int = 0) -> torch.Tensor:  # noqa: ARG002
         # B, T не нужны (форма уже в тензорах), сигнатура соответствует интерфейсу токенизатора
+        """Combine features into statement tokens. / Объединяет признаки в токены выписок."""
         codes = batch["num_codes"].float()  # [B,T,n]
         missing = (codes == 0).float()
         rank = codes / self.levels
@@ -191,6 +206,7 @@ class StatementTokenizer(nn.Module):
 
 
 def collate_statements(clients: list[dict[str, np.ndarray]], device: torch.device | str = "cpu") -> dict[str, torch.Tensor]:
+    """Pad and batch customer histories. / Дополняет истории клиентов до общей длины."""
     B = len(clients)
     T = max(len(c["days"]) for c in clients)
     n_num = clients[0]["num_codes"].shape[1]

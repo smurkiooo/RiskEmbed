@@ -5,6 +5,7 @@ from riskembed.experiment import STAGES, run_stage
 
 
 def main():
+    """Run the requested stages. / Запускает выбранные этапы."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--force", action="store_true", help="Recompute encoder artifacts")

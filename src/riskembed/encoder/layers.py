@@ -24,12 +24,14 @@ class CalendarEncoding(nn.Module):
     _SCALE = 32  # периоды × 32 — целые числа: фаза считается точно в int64 (MPS не поддерживает float64)
 
     def __init__(self):
+        """Register calendar harmonic periods. / Задаёт периоды календарных гармоник."""
         super().__init__()
         periods = [round(p / h * self._SCALE) for p in self.PERIODS_DAYS for h in self.HARMONICS]
         self.register_buffer("periods_scaled", torch.tensor(periods, dtype=torch.long), persistent=False)
         self.dim = 2 * len(periods)
 
     def forward(self, t_days: torch.Tensor) -> torch.Tensor:
+        """Encode dates with sine and cosine. / Кодирует даты синусами и косинусами."""
         ticks = torch.remainder(t_days.long().unsqueeze(-1) * self._SCALE, self.periods_scaled)
         phase = 2 * math.pi * ticks.float() / self.periods_scaled.float()
         return torch.cat([torch.sin(phase), torch.cos(phase)], dim=-1)
@@ -43,6 +45,7 @@ class TimeBiasedCausalAttention(nn.Module):
     """
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0, time_bias: bool = True):
+        """Initialize attention projections and time penalties. / Задаёт проекции внимания и временные штрафы."""
         super().__init__()
         assert d_model % n_heads == 0
         self.n_heads = n_heads
@@ -56,10 +59,11 @@ class TimeBiasedCausalAttention(nn.Module):
             self.raw_slope = nn.Parameter(torch.log(torch.expm1(slopes)))  # softplus^-1
 
     def slopes(self) -> torch.Tensor:
+        """Compute nonnegative time penalties. / Вычисляет неотрицательные временные штрафы."""
         return F.softplus(self.raw_slope)
 
     def forward(self, x: torch.Tensor, t_days: torch.Tensor, pad: torch.Tensor) -> torch.Tensor:
-        """x [B,T,d]; t_days [B,T]; pad [B,T] True = паддинг."""
+        """Apply causal attention. / Вычисляет причинное внимание."""
         B, T, _ = x.shape
         q, k, v = self.qkv(x).view(B, T, 3, self.n_heads, self.d_head).permute(2, 0, 3, 1, 4)
 
@@ -81,6 +85,7 @@ class Block(nn.Module):
     недопустим, он смешивает статистики разных дат и клиентов (скрытая утечка из будущего)."""
 
     def __init__(self, d_model: int, n_heads: int, dropout: float, time_bias: bool):
+        """Build a residual Transformer block. / Создаёт остаточный блок Transformer."""
         super().__init__()
         self.ln1 = nn.LayerNorm(d_model)
         self.attn = TimeBiasedCausalAttention(d_model, n_heads, dropout, time_bias)
@@ -91,5 +96,6 @@ class Block(nn.Module):
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x, t_days, pad):
+        """Apply attention and feed-forward updates. / Применяет внимание и полносвязные слои."""
         x = x + self.drop(self.attn(self.ln1(x), t_days, pad))
         return x + self.drop(self.ff(self.ln2(x)))

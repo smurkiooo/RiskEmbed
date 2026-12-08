@@ -6,6 +6,7 @@ from riskembed.data.validation import audit_amex
 
 
 def main():
+    """Audit source files. / Проверяет исходные файлы."""
     cfg = load_config()
     report = audit_amex(resolve(cfg.amex.raw_dir))
     out = resolve(cfg.reports_dir) / "data_audit.json"

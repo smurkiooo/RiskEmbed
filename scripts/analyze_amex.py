@@ -27,10 +27,12 @@ PSI_SAMPLE = 50_000  # train-клиентов для PSI «последний с
 
 
 def agg_files(path):
+    """Find aggregate partitions. / Находит части таблицы агрегатов."""
     return sorted(path.glob("*.parquet")) if path.is_dir() else [path.with_suffix(".parquet")]
 
 
 def main() -> None:
+    """Analyze residual embeddings. / Анализирует остаточные эмбеддинги."""
     cfg = load_config()
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -42,6 +44,7 @@ def main() -> None:
     out = resolve(cfg.reports_dir) / ("amex_analysis_quick" if args.quick else "amex_analysis")
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    # Log elapsed time. / Выводит прошедшее время.
     log = lambda m: print(f"[{time.time() - t0:7.1f}s] {m}", flush=True)  # noqa: E731
 
     labels = pd.read_parquet(work / "labels.parquet")
@@ -51,6 +54,7 @@ def main() -> None:
     agg_names = [c for c in pq.ParquetFile(agg_parts[0]).schema_arrow.names if c != ID_COL]
 
     def load_agg(parts, X, row_pos=None):
+        """Align aggregates by customer. / Выравнивает агрегаты по клиентам."""
         for part in parts:
             pf = pq.ParquetFile(part)
             ids = pf.read(columns=[ID_COL]).column(0).to_numpy(zero_copy_only=False)
@@ -121,6 +125,7 @@ def main() -> None:
     results, scores, models = [], {}, {}
 
     def predict(model, cols, rows):
+        """Score rows in batches. / Оценивает строки пакетами."""
         res = np.empty(len(rows))
         for s in range(0, len(rows), 50_000):
             r = rows[s : s + 50_000]
@@ -179,7 +184,9 @@ def main() -> None:
 
 
 def write_report(out, res, comp, shap_groups, probes, n_agg, shift_cutoff, quick) -> None:
+    """Write the analysis report. / Записывает отчёт об анализе."""
     def delta(r):
+        """Format the Gini difference. / Форматирует разницу Gini."""
         return "—" if pd.isna(r.get("delta_gini_test")) else (
             f"{r['delta_gini_test']:+.4f} [{r['delta_ci_low']:+.4f}; {r['delta_ci_high']:+.4f}]")
 

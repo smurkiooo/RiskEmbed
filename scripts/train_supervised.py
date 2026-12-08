@@ -23,6 +23,7 @@ from riskembed.provenance import file_sha256
 
 
 def main():
+    """Compare scratch and pretrained classifiers. / Сравнивает классификаторы с предобучением и без него."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
@@ -57,6 +58,7 @@ def main():
         print(f"{name}: train={len(rows['train'])}, valid={len(rows['valid'])}", flush=True)
         training = fit_classifier(model, store, indices[rows["train"]], y[rows["train"]],
                                   indices[rows["valid"]], y[rows["valid"]], train_cfg,
+                                  # Flush the log. / Сразу выводит сообщение.
                                   log=lambda message: print(message, flush=True))
         destination = art / name
         destination.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,7 @@ from riskembed.features.selection import component_psi, pareto_frontier, select_
 
 @pytest.fixture
 def toy():
+    """Generate correlated test embeddings. / Генерирует коррелированные тестовые эмбеддинги."""
     rng = np.random.default_rng(0)
     n, p, k = 4000, 6, 4
     X = rng.normal(size=(n, p))
@@ -22,6 +23,7 @@ def toy():
 
 
 def test_residual_removes_explainable_part(toy):
+    """Check removal of the predictable signal. / Проверяет удаление предсказуемого сигнала."""
     X, E = toy
     names = [f"f{i}" for i in range(X.shape[1])]
     emb = [f"emb_{i:03d}" for i in range(E.shape[1])]
@@ -39,6 +41,7 @@ def test_residual_removes_explainable_part(toy):
 
 
 def test_residual_handles_nan_and_roundtrip(toy, tmp_path):
+    """Check missing values and serialization. / Проверяет обработку пропусков и сохранение проекции."""
     X, E = toy
     X = X.copy()
     X[::7, 0] = np.nan  # пропуски в ручных признаках
@@ -52,7 +55,7 @@ def test_residual_handles_nan_and_roundtrip(toy, tmp_path):
 
 
 def test_residual_removes_missingness_structure():
-    """Пропуск ручного признака сам по себе информативен; остаток не должен его сохранять."""
+    """Check removal of missingness signals. / Проверяет удаление сигнала пропусков."""
     rng = np.random.default_rng(0)
     n = 5000
     X = rng.normal(size=(n, 3))
@@ -67,6 +70,7 @@ def test_residual_removes_missingness_structure():
 
 
 def test_component_psi_and_selection():
+    """Check drift-based component selection. / Проверяет отбор компонент по сдвигу."""
     rng = np.random.default_rng(1)
     n = 6000
     period = np.repeat(["p1", "p2", "p3"], n // 3)
@@ -80,6 +84,7 @@ def test_component_psi_and_selection():
 
 
 def test_pareto_frontier():
+    """Check identification of nondominated models. / Проверяет отбор недоминируемых моделей."""
     rows = [
         {"name": "a", "gini": 0.30, "mean_psi": 0.10},
         {"name": "b", "gini": 0.32, "mean_psi": 0.20},
@@ -90,6 +95,7 @@ def test_pareto_frontier():
 
 
 def test_linear_probe_recovers_encoded_concept(toy):
+    """Check recovery of an encoded target. / Проверяет восстановление закодированной цели."""
     X, E = toy
     tr, te = slice(0, 2000), slice(2000, 4000)
     # X[:,0] закодирован в E → высокий R²; чистый шум — около нуля
@@ -101,6 +107,7 @@ def test_linear_probe_recovers_encoded_concept(toy):
 
 
 def test_probe_report_logs_skewed_targets(toy):
+    """Check transformation of skewed targets. / Проверяет преобразование асимметричных целей."""
     X, E = toy
     targets = pd.DataFrame({"skewed": np.exp(X[:, 0] * 3), "plain": X[:, 1]})
     mask_tr = np.zeros(len(X), dtype=bool)
@@ -117,16 +124,19 @@ class _FakeBooster:
     """
 
     def __init__(self, contrib: np.ndarray):
+        """Store fixed test contributions. / Сохраняет фиксированные тестовые вклады."""
         self._contrib = contrib
         self.best_iteration = 1
 
     def predict(self, X, num_iteration=None, pred_contrib=False):  # noqa: ARG002
+        """Return mock feature contributions. / Возвращает тестовые вклады признаков."""
         assert pred_contrib, "shap_by_group обязан запрашивать вклад признаков"
         base = np.zeros((len(X), 1))
         return np.hstack([self._contrib[: len(X)], base])  # последняя колонка — base value
 
 
 def test_shap_by_group_sums_to_one():
+    """Check SHAP group normalization. / Проверяет нормировку групповых вкладов SHAP."""
     rng = np.random.default_rng(0)
     names = [f"f{i}" for i in range(3)] + [f"emb_{i:03d}" for i in range(2)]
     contrib = rng.normal(size=(500, 5)) * np.array([1.0, 2.0, 0.5, 4.0, 0.1])
@@ -144,6 +154,7 @@ def test_shap_by_group_sums_to_one():
 
 
 def test_chunked_ridge_matches_dense_reference():
+    """Compare chunked and dense ridge solutions. / Сверяет блочный и плотный расчёты ridge-регрессии."""
     rng = np.random.default_rng(92)
     X = rng.normal(size=(9000, 5)).astype(np.float32)
     E = rng.normal(size=(9000, 3))

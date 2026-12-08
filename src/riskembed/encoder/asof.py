@@ -14,7 +14,7 @@ from riskembed.encoder.statements import StatementStore, collate_statements
 
 
 def _batches(idx: np.ndarray, store, max_tokens: int) -> Iterator[list[int]]:
-    """Батчи клиентов с ограничением B × T_max (длинные истории не взрывают память внимания)."""
+    """Batch histories by token budget. / Группирует истории с учётом лимита токенов."""
     lengths = np.diff(store.day_offsets)[idx]
     order = idx[np.argsort(lengths, kind="stable")]
     batch, t_max = [], 0
@@ -40,11 +40,7 @@ def embed_asof(
     collate_fn: Callable = collate_statements,
     inclusive: bool = False,
 ) -> pd.DataFrame:
-    """spine[client_id, report_date] → spine + emb_000.. + emb_age_days (NaN, если истории до R нет).
-
-    inclusive=False: токены с днём < R (события: срез на начало дня R).
-    inclusive=True:  токены с днём ≤ R (выписки AmEx: выписка известна в свою дату).
-    """
+    """Select embeddings at reporting dates. / Выбирает эмбеддинги на отчётные даты."""
     model.eval()
     pos = store.index_of()
     spine = spine[["client_id", "report_date"]].reset_index(drop=True)

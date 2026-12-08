@@ -21,6 +21,7 @@ class EncoderConfig:
     max_positions: int = 2048
 
     def to_dict(self) -> dict:
+        """Export encoder settings. / Возвращает настройки энкодера."""
         return asdict(self)
 
 
@@ -28,6 +29,7 @@ class CausalSequenceEncoder(nn.Module):
     """Причинный трансформер над токенами любого токенизатора: tokenizer(batch, B, T) -> [B, T, d]."""
 
     def __init__(self, tokenizer: nn.Module, cfg: EncoderConfig):
+        """Build the causal encoder. / Создаёт причинный энкодер."""
         super().__init__()
         self.cfg = cfg
         d = cfg.d_model
@@ -46,7 +48,7 @@ class CausalSequenceEncoder(nn.Module):
         self.head = nn.Linear(d, cfg.emb_dim)
 
     def forward(self, batch: dict[str, torch.Tensor]) -> torch.Tensor:
-        """→ эмбеддинги [B, T, emb_dim] для каждого токена (паддинг-позиции не использовать)."""
+        """Encode tokens using available history. / Кодирует токены по доступной истории."""
         B, T = batch["days"].shape
         x = self.tokenizer(batch, B, T)
         if self.cfg.time_encoding == "continuous":
@@ -60,7 +62,7 @@ class CausalSequenceEncoder(nn.Module):
 
 
 def last_token(emb: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
-    """Эмбеддинг последнего реального токена каждой последовательности: [B, T, k] → [B, k]."""
+    """Select each final unpadded token. / Выбирает последний токен каждой истории без дополнения."""
     idx = (lengths.to(emb.device) - 1).clamp_min(0)
     return emb[torch.arange(emb.shape[0], device=emb.device), idx]
 

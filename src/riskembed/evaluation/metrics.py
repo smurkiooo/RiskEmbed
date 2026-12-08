@@ -7,7 +7,7 @@ import pandas as pd
 
 
 def auc(y: np.ndarray, score: np.ndarray, weight: np.ndarray | None = None) -> float:
-    """AUC через ранги (Mann–Whitney), с весами для бутстрапа."""
+    """Compute weighted AUC with ties. / Вычисляет взвешенный AUC с учётом совпадений."""
     y = np.asarray(y, dtype=float)
     score = np.asarray(score, dtype=float)
     w = np.ones_like(y) if weight is None else np.asarray(weight, dtype=float)
@@ -29,12 +29,14 @@ def auc(y: np.ndarray, score: np.ndarray, weight: np.ndarray | None = None) -> f
 
 
 def gini(y, score, weight=None) -> float:
+    """Convert AUC to Gini. / Переводит AUC в Gini."""
     return 2 * auc(y, score, weight) - 1
 
 
 def gini_bootstrap(
     y, score, cluster, n_reps: int = 500, seed: int = 0, alpha: float = 0.05
 ) -> dict[str, float]:
+    """Bootstrap Gini by customer. / Оценивает разброс Gini бутстрэпом по клиентам."""
     y = np.asarray(y)
     score = np.asarray(score)
     _, cl = np.unique(np.asarray(cluster), return_inverse=True)
@@ -49,7 +51,7 @@ def gini_bootstrap(
 
 
 def paired_gini_delta_bootstrap(y, score_a, score_b, cluster, n_reps: int = 500, seed: int = 0) -> dict[str, float]:
-    """Прирост Gini(b) - Gini(a) на одних и тех же бутстрап-выборках (парный тест для абляций)."""
+    """Bootstrap a paired Gini difference. / Оценивает разницу Gini парным бутстрэпом."""
     y, a, b = map(np.asarray, (y, score_a, score_b))
     _, cl = np.unique(np.asarray(cluster), return_inverse=True)
     n_cl = cl.max() + 1
@@ -67,6 +69,7 @@ def paired_gini_delta_bootstrap(y, score_a, score_b, cluster, n_reps: int = 500,
 
 
 def gini_by_period(df: pd.DataFrame, target: str, score: str, period: str) -> pd.DataFrame:
+    """Summarize Gini by period. / Вычисляет Gini по периодам."""
     rows = []
     for p, part in df.groupby(period, sort=True):
         rows.append({period: p, "n": len(part), "bad_rate": part[target].mean(), "gini": gini(part[target], part[score])})
@@ -74,8 +77,7 @@ def gini_by_period(df: pd.DataFrame, target: str, score: str, period: str) -> pd
 
 
 def approval_rate_at_bad_rate(y, score, max_bad_rate: float) -> float:
-    """Бизнес-метрика: максимальная доля одобрений (одобряем самых «хороших» по скору),
-    при которой доля дефолтов среди одобренных не превышает max_bad_rate."""
+    """Maximize approvals under a default-rate limit. / Находит максимум одобрений при ограничении доли дефолтов."""
     y = np.asarray(y, dtype=float)
     order = np.argsort(np.asarray(score, dtype=float), kind="mergesort")  # низкий скор = низкий риск
     cum_bad = np.cumsum(y[order]) / np.arange(1, len(y) + 1)

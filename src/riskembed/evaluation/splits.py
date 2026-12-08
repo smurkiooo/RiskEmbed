@@ -5,7 +5,7 @@ import pandas as pd
 
 
 def holdout_mask(client_id: pd.Series | np.ndarray, share: float, salt: int = 0) -> np.ndarray:
-    """Детерминированный хэш-сплит клиентов (не зависит от состава выборки и порядка строк)."""
+    """Select holdout customers by hash. / Выбирает отложенных клиентов по хешу."""
     ids = np.asarray(client_id)
     if np.issubdtype(ids.dtype, np.signedinteger) and (ids < 0).any():
         raise ValueError("client_id должен быть неотрицательным целым")
@@ -15,11 +15,7 @@ def holdout_mask(client_id: pd.Series | np.ndarray, share: float, salt: int = 0)
 
 
 def make_client_split(client_id: pd.Series | np.ndarray, holdout_share: float = 0.4, salt: int = 0) -> np.ndarray:
-    """Разбиение только по клиентам: train / valid / test (holdout делится пополам вторым хэшем).
-
-    Нужно для AmEx, где официальные метки есть только для последней выписки, и она у всех
-    клиентов в одном месяце: разделить срезы по времени не на чем.
-    """
+    """Assign customers to disjoint splits. / Распределяет клиентов по непересекающимся выборкам."""
     hold = holdout_mask(client_id, holdout_share, salt)
     test = holdout_mask(client_id, 0.5, salt + 1)
     return np.where(~hold, "train", np.where(test, "test", "valid"))

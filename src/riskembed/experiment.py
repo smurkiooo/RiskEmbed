@@ -21,6 +21,7 @@ STAGES = {
 
 
 def run_stage(stage: str, quick: bool = False, force: bool = False) -> None:
+    """Execute and record one stage. / Запускает этап и записывает результат."""
     script, *args = STAGES[stage]
     flags = ["--quick"] if quick and stage != "audit" else []
     if force and stage == "pretrain":

@@ -8,6 +8,7 @@ from riskembed.config import PROJECT_ROOT
 
 
 def test_airflow_experiment_dependencies():
+    """Verify DAG task dependencies. / Проверяет зависимости задач DAG."""
     pytest.importorskip("airflow.sdk")
     dag = runpy.run_path(str(PROJECT_ROOT / "dags" / "amex_experiment.py"))["dag_object"]
     dag.validate()

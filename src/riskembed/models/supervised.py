@@ -27,16 +27,19 @@ class SupervisedConfig:
 
 class StatementClassifier(nn.Module):
     def __init__(self, encoder: CausalSequenceEncoder):
+        """Attach a binary classification head. / Добавляет слой бинарной классификации."""
         super().__init__()
         self.encoder = encoder
         self.classifier = nn.Linear(encoder.cfg.emb_dim, 1)
 
     def forward(self, batch):
+        """Score each final statement. / Вычисляет логит по последней выписке."""
         return self.classifier(last_token(self.encoder(batch), batch["lengths"])).squeeze(-1)
 
 
 @torch.no_grad()
 def predict_classifier(model, store, indices, batch_size=512):
+    """Predict probabilities in batches. / Вычисляет вероятности пакетами."""
     model.eval()
     predictions = []
     for start in range(0, len(indices), batch_size):
@@ -47,7 +50,7 @@ def predict_classifier(model, store, indices, batch_size=512):
 
 def fit_classifier(model, store, train_indices, y_train, valid_indices, y_valid,
                    cfg: SupervisedConfig, log: Callable = print):
-    """Only train/valid are accepted: test labels cannot affect optimization or early stopping."""
+    """Restore the best validation checkpoint. / Обучает модель и восстанавливает лучшие веса по валидации."""
     if not len(train_indices) or not len(valid_indices):
         raise ValueError("Both train and validation must contain clients")
     if np.intersect1d(train_indices, valid_indices).size:

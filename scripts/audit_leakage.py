@@ -17,6 +17,7 @@ from riskembed.evaluation.splits import make_client_split
 
 
 def main():
+    """Check for data leakage. / Проверяет утечки данных."""
     cfg = load_config()
     work = resolve(cfg.amex.work_dir) / "full"
     labels = pd.read_parquet(work / "labels.parquet")

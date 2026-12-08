@@ -11,7 +11,7 @@ from riskembed.features.psi import psi_numeric
 def component_psi(
     values: np.ndarray, period: np.ndarray, reference_mask: np.ndarray, n_bins: int = 10, agg: str = "max"
 ) -> np.ndarray:
-    """PSI каждой компоненты относительно эталона, агрегированный по периодам (max — худший период)."""
+    """Measure drift per embedding component. / Оценивает сдвиг каждой компоненты эмбеддинга."""
     values = np.asarray(values, dtype=float)
     period = np.asarray(period)
     reference_mask = np.asarray(reference_mask, dtype=bool)
@@ -24,12 +24,12 @@ def component_psi(
 
 
 def select_by_psi(psi: np.ndarray, threshold: float) -> np.ndarray:
-    """Маска компонент со стабильностью не хуже порога (threshold=inf — взять все)."""
+    """Filter components by PSI. / Отбирает компоненты по PSI."""
     return np.asarray(psi) <= threshold
 
 
 def pareto_frontier(rows: list[dict], gini_key: str = "gini", psi_key: str = "mean_psi") -> pd.DataFrame:
-    """Помечает строки, которые не доминируются другими (больше Gini и меньше PSI одновременно)."""
+    """Identify nondominated quality–drift trade-offs. / Находит недоминируемые сочетания качества и сдвига."""
     df = pd.DataFrame(rows)
     dominated = np.zeros(len(df), dtype=bool)
     for i in range(len(df)):

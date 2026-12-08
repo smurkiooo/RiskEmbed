@@ -6,6 +6,7 @@ from riskembed.evaluation.metrics import approval_rate_at_bad_rate, auc, gini_bo
 
 
 def test_auc_matches_sklearn_with_ties_and_weights():
+    """Compare weighted AUC against scikit-learn. / Сверяет взвешенный AUC со scikit-learn."""
     rng = np.random.default_rng(0)
     y = rng.integers(0, 2, 2000)
     s = np.round(rng.normal(size=2000) + y * 0.5, 1)  # много связок
@@ -15,6 +16,7 @@ def test_auc_matches_sklearn_with_ties_and_weights():
 
 
 def test_cluster_bootstrap_wider_than_row_bootstrap():
+    """Compare cluster and row bootstrap variance. / Сравнивает разброс кластерного и построчного бутстрэпа."""
     rng = np.random.default_rng(1)
     n_cl, per = 300, 20
     cl = np.repeat(np.arange(n_cl), per)
@@ -27,6 +29,7 @@ def test_cluster_bootstrap_wider_than_row_bootstrap():
 
 
 def test_approval_rate():
+    """Check approvals at default-rate limits. / Проверяет одобрения при ограничении доли дефолтов."""
     y = np.array([0, 0, 0, 1, 0, 1, 1, 1])
     s = np.arange(8)
     assert approval_rate_at_bad_rate(y, s, 0.0) == 3 / 8

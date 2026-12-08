@@ -17,8 +17,10 @@ from riskembed.experiment import run_stage
     tags=["portfolio", "amex", "ml", "dl"],
 )
 def amex_experiment():
+    """Build the experiment DAG. / Собирает DAG эксперимента."""
     @task
     def execute(stage: str, params: dict | None = None):
+        """Run one stage. / Запускает один этап."""
         params = params or {}
         run_stage(stage, quick=bool(params.get("quick", True)), force=bool(params.get("force", False)))
 

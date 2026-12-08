@@ -19,36 +19,30 @@ NEG_WEIGHT = 20.0  # вес отрицательного класса (обра�
 
 
 def customer_int_id(customer_id: pd.Series | np.ndarray) -> np.ndarray:
-    """Детерминированный int64 из hex-хэша customer_ID (первые 15 hex-символов = 60 бит).
-
-    Нужен для хэш-сплита (evaluation.splits.holdout_mask) и компактного хранения;
-    не зависит от порядка строк и состава выборки.
-    """
+    """Encode the customer ID prefix. / Кодирует префикс идентификатора клиента."""
     return np.array([int(s[:15], 16) for s in np.asarray(customer_id)], dtype=np.int64)
 
 
 def raw_paths(raw_dir: str | Path) -> tuple[Path, Path]:
+    """Locate statements and labels. / Находит файлы выписок и меток."""
     raw = resolve(raw_dir)
     return raw / "train.parquet", raw / "train_labels.csv"
 
 
 def column_types(con: duckdb.DuckDBPyConnection, parquet: Path) -> dict[str, str]:
+    """Read Parquet column types. / Читает типы столбцов Parquet."""
     return {r[0]: r[1] for r in con.execute(f"DESCRIBE SELECT * FROM '{parquet}'").fetchall()}
 
 
 def feature_columns(types: dict[str, str]) -> tuple[list[str], list[str]]:
-    """(числовые, категориальные) колонки признаков."""
+    """Separate numeric and categorical predictors. / Разделяет числовые и категориальные признаки."""
     cats = [c for c in CAT_COLS if c in types]
     nums = [c for c in types if c not in (ID_COL, DATE_COL, *cats)]
     return nums, cats
 
 
 def register_amex(con: duckdb.DuckDBPyConnection, raw_dir: str | Path, name: str = "amex") -> tuple[list[str], list[str]]:
-    """View `name` с нормализованными пропусками: -1 → NULL в целочисленных колонках, S_2 → DATE.
-
-    customer_ID остаётся строкой; целочисленный id считается в Python (customer_int_id),
-    для стабильного разбиения клиентов независимо от порядка строк.
-    """
+    """Register statements with normalized missing values. / Создаёт представление выписок с нормализованными пропусками."""
     parquet, _ = raw_paths(raw_dir)
     types = column_types(con, parquet)
     nums, cats = feature_columns(types)
@@ -67,6 +61,7 @@ def register_amex(con: duckdb.DuckDBPyConnection, raw_dir: str | Path, name: str
 
 
 def load_labels(raw_dir: str | Path) -> pd.DataFrame:
+    """Read labels and encode IDs. / Читает метки и кодирует идентификаторы."""
     _, labels_csv = raw_paths(raw_dir)
     lab = pd.read_csv(labels_csv)
     lab["cid"] = customer_int_id(lab[ID_COL])
@@ -76,10 +71,7 @@ def load_labels(raw_dir: str | Path) -> pd.DataFrame:
 
 
 def aggregate_sql(nums: list[str], cats: list[str], source: str = "amex", cutoff: str | None = None) -> str:
-    """Классическая витрина агрегатов по выпискам клиента (last/mean/std/min/max + категории).
-
-    cutoff: если задан — используются только выписки с S_2 < cutoff (сдвинутый срез).
-    """
+    """Build customer aggregation SQL. / Формирует SQL для агрегации по клиентам."""
     where = f"WHERE {DATE_COL} < DATE '{cutoff}'" if cutoff else ""  # source может быть подзапросом (чанк)
     sel = [
         f"{ID_COL}",
@@ -106,6 +98,7 @@ def aggregate_sql(nums: list[str], cats: list[str], source: str = "amex", cutoff
 
 
 def aggregate_feature_names(nums: list[str], cats: list[str]) -> list[str]:
+    """List aggregate columns in order. / Перечисляет столбцы агрегатов по порядку."""
     names = ["n_statements", "history_days", "mean_gap_days"]
     names += [f"{c}__{a}" for c in nums for a in ("last", "mean", "std", "min", "max", "delta")]
     names += [f"{c}__{a}" for c in cats for a in ("last", "nunique")]
@@ -113,10 +106,7 @@ def aggregate_feature_names(nums: list[str], cats: list[str]) -> list[str]:
 
 
 def amex_metric(y: np.ndarray, score: np.ndarray) -> dict[str, float]:
-    """Метрика соревнования M = 0.5 · (G + D) с весом 20 у отрицательного класса.
-
-    G — нормализованный взвешенный Gini, D — доля дефолтов в топ-4% скоров по весу.
-    """
+    """Compute the AmEx competition metric. / Вычисляет метрику соревнования AmEx."""
     y = np.asarray(y, dtype=float)
     score = np.asarray(score, dtype=float)
     order = np.argsort(-score, kind="mergesort")
@@ -125,6 +115,7 @@ def amex_metric(y: np.ndarray, score: np.ndarray) -> dict[str, float]:
     d = y[order][cut].sum() / y.sum()
 
     def lorenz_gini(ordering):
+        """Integrate the weighted Lorenz curve. / Интегрирует взвешенную кривую Лоренца."""
         target = y[ordering]
         weight = np.where(target == 0, NEG_WEIGHT, 1.0)
         random = np.cumsum(weight) / weight.sum()

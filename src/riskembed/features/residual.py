@@ -25,7 +25,7 @@ class ResidualProjection:
     @classmethod
     def fit(cls, X: np.ndarray, E: np.ndarray, feature_names: list[str], emb_names: list[str],
             alpha: float = 10.0) -> "ResidualProjection":
-        """X: ручные признаки [n, p] (с NaN), E: эмбеддинг [n, k]. Обе матрицы — только train."""
+        """Fit embeddings from training aggregates. / Аппроксимирует эмбеддинги по обучающим агрегатам."""
         # Keep the input's compact dtype; only bounded design batches become float64.
         X = np.asarray(X)
         E = np.asarray(E, dtype=np.float64)
@@ -79,13 +79,14 @@ class ResidualProjection:
 
     @staticmethod
     def _design(X: np.ndarray, medians: np.ndarray, missing_cols: np.ndarray) -> np.ndarray:
-        """Значения с импутацией + индикаторы пропуска: иначе «признака не было» остаётся в остатке."""
+        """Impute values and flag missingness. / Заполняет пропуски и добавляет их индикаторы."""
         filled = np.where(np.isfinite(X), X, medians)
         if len(missing_cols) == 0:
             return filled
         return np.hstack([filled, (~np.isfinite(X[:, missing_cols])).astype(np.float64)])
 
     def transform(self, X: np.ndarray, E: np.ndarray) -> np.ndarray:
+        """Subtract predicted embedding components. / Вычитает предсказанные компоненты эмбеддинга."""
         X = np.asarray(X)
         E = np.asarray(E)
         out = np.empty(E.shape, dtype=np.float32)
@@ -97,9 +98,11 @@ class ResidualProjection:
         return out
 
     def residual_names(self, prefix: str = "res") -> list[str]:
+        """Name residual components. / Именует остаточные компоненты."""
         return [f"{prefix}_{n.split('_')[-1]}" for n in self.emb_names]
 
     def save(self, path: str | Path) -> None:
+        """Save the fitted projection. / Сохраняет обученную проекцию."""
         path = Path(path)
         np.savez(path.with_suffix(".npz"), medians=self.medians, missing_cols=self.missing_cols,
                  mean_x=self.mean_x, std_x=self.std_x, coef=self.coef, intercept=self.intercept, r2=self.r2)
@@ -108,6 +111,7 @@ class ResidualProjection:
 
     @classmethod
     def load(cls, path: str | Path) -> "ResidualProjection":
+        """Restore the fitted projection. / Загружает обученную проекцию."""
         path = Path(path)
         meta = json.loads(path.with_suffix(".json").read_text())
         with np.load(path.with_suffix(".npz")) as z:

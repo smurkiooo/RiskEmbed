@@ -9,6 +9,7 @@ EPS = 1e-4
 
 
 def _bin_edges(reference: np.ndarray, n_bins: int) -> np.ndarray:
+    """Build reference quantile boundaries. / Строит границы по квантилям эталона."""
     ref = reference[~np.isnan(reference)]
     if len(ref) == 0:
         return np.array([-np.inf, np.inf])
@@ -17,7 +18,7 @@ def _bin_edges(reference: np.ndarray, n_bins: int) -> np.ndarray:
 
 
 def _shares(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
-    """Доли по бинам + отдельный бин для NaN (пропуск — тоже часть распределения)."""
+    """Count bin and missing-value shares. / Считает доли интервалов и пропусков."""
     nan = np.isnan(values)
     counts = np.histogram(values[~nan], bins=edges)[0]
     counts = np.append(counts, nan.sum()).astype(float)
@@ -25,6 +26,7 @@ def _shares(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
 
 
 def psi_numeric(reference, current, n_bins: int = 10) -> float:
+    """Measure numeric distribution drift. / Оценивает сдвиг числового распределения."""
     reference = np.asarray(reference, dtype=float)
     current = np.asarray(current, dtype=float)
     edges = _bin_edges(reference, n_bins)
@@ -34,6 +36,7 @@ def psi_numeric(reference, current, n_bins: int = 10) -> float:
 
 
 def psi_categorical(reference, current) -> float:
+    """Measure categorical distribution drift. / Оценивает сдвиг категориального распределения."""
     ref = pd.Series(reference).astype("object").fillna("__nan__").value_counts(normalize=True)
     cur = pd.Series(current).astype("object").fillna("__nan__").value_counts(normalize=True)
     cats = ref.index.union(cur.index)
@@ -45,11 +48,7 @@ def psi_categorical(reference, current) -> float:
 def psi_table(
     df: pd.DataFrame, features: list[str], period_col: str, reference_mask, n_bins: int = 10
 ) -> pd.DataFrame:
-    """PSI признаков по периодам относительно эталона: строки — признаки, колонки — периоды.
-
-    reference_mask должна быть выровнена с df по длине: булева Series от другого датафрейма
-    сопоставилась бы по индексу и дала бы не тот эталон.
-    """
+    """Compare feature drift across periods. / Сравнивает сдвиг признаков по периодам."""
     mask = np.asarray(reference_mask, dtype=bool)
     if len(mask) != len(df):
         raise ValueError(f"reference_mask ({len(mask)}) не выровнена с df ({len(df)})")

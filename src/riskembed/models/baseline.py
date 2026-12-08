@@ -18,6 +18,7 @@ def train_lgb(
     X_train, y_train, X_valid, y_valid, params: dict, feature_names: list[str],
     num_boost_round: int = 2000, early_stopping_rounds: int = 100, seed: int = 42,
 ) -> lgb.Booster:
+    """Fit LightGBM with early stopping. / Обучает LightGBM с ранней остановкой."""
     params = {"num_threads": 4, **params, "seed": seed, "deterministic": True, "metric": "auc"}
     dtrain = lgb.Dataset(X_train, y_train, feature_name=feature_names, free_raw_data=True)
     dvalid = lgb.Dataset(X_valid, y_valid, reference=dtrain, free_raw_data=True)
@@ -28,6 +29,7 @@ def train_lgb(
 
 
 def importance_frame(model: lgb.Booster) -> pd.DataFrame:
+    """Rank features by split gain. / Ранжирует признаки по выигрышу разбиений."""
     imp = pd.DataFrame({"feature": model.feature_name(), "gain": model.feature_importance("gain")})
     imp = imp.sort_values("gain", ascending=False).reset_index(drop=True)
     imp["gain_share"] = imp["gain"] / max(imp["gain"].sum(), 1e-12)
@@ -44,7 +46,7 @@ def score_report(
     period_col: str | None = "report_date",
     business_metric: bool = True,
 ) -> tuple[dict, pd.DataFrame | None]:
-    """scored: client_id, split, target, score (+ period_col). Возвращает (metrics, gini по периодам main_split)."""
+    """Summarize metrics across splits. / Сводит метрики по выборкам."""
     metrics: dict = {"name": name}
     for split, part in scored.groupby("split"):
         metrics[f"gini_{split}"] = gini(part[target], part["score"])

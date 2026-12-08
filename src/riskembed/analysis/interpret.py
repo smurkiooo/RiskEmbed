@@ -8,7 +8,7 @@ import pandas as pd
 
 def shap_by_group(model, X: np.ndarray, feature_names: list[str], groups: dict[str, list[str]],
                   max_rows: int = 20_000, seed: int = 0) -> pd.DataFrame:
-    """Средний |SHAP| по группам признаков (доля от суммы по всем группам)."""
+    """Group absolute SHAP contributions. / Группирует абсолютные вклады SHAP."""
     X = np.asarray(X)
     if len(X) > max_rows:
         idx = np.random.default_rng(seed).choice(len(X), max_rows, replace=False)
@@ -27,6 +27,7 @@ def shap_by_group(model, X: np.ndarray, feature_names: list[str], groups: dict[s
 
 def top_features_by_shap(model, X: np.ndarray, feature_names: list[str], top: int = 20,
                          max_rows: int = 20_000, seed: int = 0) -> pd.DataFrame:
+    """Rank features by SHAP. / Ранжирует признаки по SHAP."""
     X = np.asarray(X)
     if len(X) > max_rows:
         idx = np.random.default_rng(seed).choice(len(X), max_rows, replace=False)

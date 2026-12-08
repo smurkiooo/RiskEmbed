@@ -32,11 +32,12 @@ class PretrainConfig:
     device: str = "cpu"
 
     def to_dict(self) -> dict:
+        """Export pretraining settings. / Возвращает настройки предобучения."""
         return asdict(self)
 
 
 def sample_crop(n: int, rng: np.random.Generator, min_len: int, max_len: int) -> tuple[int, int]:
-    """Случайный отрезок [a, b) длины L ~ U[min(min_len, n), min(max_len, n)]."""
+    """Sample a contiguous history segment. / Выбирает случайный непрерывный отрезок истории."""
     hi = min(max_len, n)
     lo = min(min_len, hi)
     length = int(rng.integers(lo, hi + 1))
@@ -45,7 +46,7 @@ def sample_crop(n: int, rng: np.random.Generator, min_len: int, max_len: int) ->
 
 
 def info_nce(z1: torch.Tensor, z2: torch.Tensor, temperature: float) -> torch.Tensor:
-    """Симметричный NT-Xent: для i-го элемента z1 позитив — i-й элемент z2, негативы — все остальные 2B−2."""
+    """Contrast matching history segments. / Сопоставляет парные отрезки истории."""
     z = F.normalize(torch.cat([z1, z2]), dim=-1)
     B = z1.shape[0]
     sim = z @ z.T / temperature
@@ -55,7 +56,7 @@ def info_nce(z1: torch.Tensor, z2: torch.Tensor, temperature: float) -> torch.Te
 
 
 def vicreg_terms(z: torch.Tensor, eps: float = 1e-4) -> tuple[torch.Tensor, torch.Tensor]:
-    """(variance-hinge, covariance) для батча эмбеддингов [B, k]."""
+    """Compute variance and covariance penalties. / Вычисляет штрафы за дисперсию и ковариацию."""
     zc = z - z.mean(dim=0)
     std = torch.sqrt(zc.var(dim=0) + eps)
     var_loss = F.relu(1.0 - std).mean()
@@ -67,7 +68,7 @@ def vicreg_terms(z: torch.Tensor, eps: float = 1e-4) -> tuple[torch.Tensor, torc
 
 
 def embedding_diagnostics(emb: np.ndarray) -> dict[str, float]:
-    """Качество пространства эмбеддингов без меток: схлопывание, корреляция, эффективный ранг."""
+    """Measure embedding collapse and rank. / Оценивает схлопывание и ранг эмбеддингов."""
     emb = emb[np.isfinite(emb).all(axis=1)]
     std = emb.std(axis=0)
     corr = np.corrcoef(emb, rowvar=False)
@@ -95,7 +96,7 @@ def pretrain(
     client_indices: np.ndarray | None = None,
     log: Callable[[str], None] = print,
 ) -> list[dict]:
-    """Обучает model на подотрезках клиентов store. Метки не используются."""
+    """Pretrain on paired history segments. / Предобучает энкодер на парах отрезков."""
     torch.manual_seed(cfg.seed)
     rng = np.random.default_rng(cfg.seed)
     device = torch.device(cfg.device)

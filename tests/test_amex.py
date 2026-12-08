@@ -34,11 +34,13 @@ N_CUST = 60
 
 
 def _cid(i: int) -> str:
+    """Generate a hexadecimal test ID. / Генерирует тестовый шестнадцатеричный идентификатор."""
     return hashlib.sha256(str(i).encode()).hexdigest()
 
 
 @pytest.fixture(scope="module")
 def amex_dir(tmp_path_factory):
+    """Create miniature AmEx input files. / Создаёт небольшие тестовые файлы AmEx."""
     rng = np.random.default_rng(0)
     rows = []
     for i in range(N_CUST):
@@ -65,6 +67,7 @@ def amex_dir(tmp_path_factory):
 
 
 def test_register_converts_minus_one_to_null(amex_dir):
+    """Check integer missing-value conversion. / Проверяет преобразование целочисленных кодов пропусков."""
     d, df = amex_dir
     con = duckdb.connect()
     nums, cats = register_amex(con, d)
@@ -74,6 +77,7 @@ def test_register_converts_minus_one_to_null(amex_dir):
 
 
 def test_aggregates_match_pandas(amex_dir):
+    """Compare aggregates against pandas. / Сверяет агрегаты с расчётом pandas."""
     d, df = amex_dir
     con = duckdb.connect()
     nums, cats = register_amex(con, d)
@@ -93,6 +97,7 @@ def test_aggregates_match_pandas(amex_dir):
 
 
 def test_aggregates_cutoff_excludes_later_statements(amex_dir):
+    """Check the statement cutoff. / Проверяет отсечение выписок по дате."""
     d, df = amex_dir
     con = duckdb.connect()
     nums, cats = register_amex(con, d)
@@ -104,6 +109,7 @@ def test_aggregates_cutoff_excludes_later_statements(amex_dir):
 
 
 def test_statement_store_order_codes_and_train_only_vocab(amex_dir, tmp_path):
+    """Check history order and vocabulary. / Проверяет порядок историй и словарь."""
     d, df = amex_dir
     ids = customer_int_id(pd.Series([_cid(i) for i in range(N_CUST)]))
     train_ids = set(ids[: N_CUST // 2].tolist())
@@ -123,6 +129,7 @@ def test_statement_store_order_codes_and_train_only_vocab(amex_dir, tmp_path):
 
 
 def test_quantile_encoding_edges():
+    """Check numeric bin boundaries. / Проверяет границы числовых интервалов."""
     x = np.array([np.nan, 0.0, 1.0, 1.0, 2.0])
     e = quantile_edges(x)
     assert e == [0.5, 1.5]
@@ -133,6 +140,7 @@ def test_quantile_encoding_edges():
 
 
 def test_statement_encoder_asof_leakage(amex_dir):
+    """Check cutoff embeddings for leakage. / Проверяет эмбеддинги на утечку после среза."""
     d, _ = amex_dir
     ids = customer_int_id(pd.Series([_cid(i) for i in range(N_CUST)]))
     store, vocab = build_statement_store(d / "train.parquet", set(ids.tolist()), sample_rows=10_000)
@@ -162,13 +170,14 @@ def test_statement_encoder_asof_leakage(amex_dir):
 
 
 def _official_amex_metric(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-    """Референсная реализация с Kaggle (переписана компактно, логика без изменений)."""
+    """Compute the reference AmEx metric. / Вычисляет эталонную метрику AmEx."""
     df = pd.DataFrame({"target": y_true, "prediction": y_pred}).sort_values("prediction", ascending=False)
     df["weight"] = np.where(df.target == 0, 20, 1)
     cutoff = int(0.04 * df.weight.sum())
     d = (df.loc[df.weight.cumsum() <= cutoff, "target"] == 1).sum() / (df.target == 1).sum()
 
     def wgini(frame):
+        """Compute the reference weighted Gini. / Вычисляет эталонный взвешенный Gini."""
         frame = frame.copy()
         frame["random"] = (frame.weight / frame.weight.sum()).cumsum()
         total_pos = (frame.target * frame.weight).sum()
@@ -180,6 +189,7 @@ def _official_amex_metric(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 
 
 def test_amex_metric_matches_official():
+    """Compare AmEx against the reference. / Сверяет метрику AmEx с эталоном."""
     rng = np.random.default_rng(3)
     y = (rng.random(20_000) < 0.26).astype(int)
     s = rng.normal(size=20_000) + 1.2 * y
@@ -187,6 +197,7 @@ def test_amex_metric_matches_official():
 
 
 def test_client_split_proportions_and_independent_hashes():
+    """Check split sizes and hash independence. / Проверяет размеры выборок и независимость хешей."""
     ids = np.random.default_rng(0).integers(0, 2**60, 200_000)
     split = make_client_split(ids, 0.4)
     shares = pd.Series(split).value_counts(normalize=True)
@@ -196,12 +207,14 @@ def test_client_split_proportions_and_independent_hashes():
 
 
 def test_customer_int_id_deterministic_and_collision_free():
+    """Check test IDs for collisions. / Проверяет тестовые идентификаторы на коллизии."""
     ids = [_cid(i) for i in range(50_000)]
     a = customer_int_id(pd.Series(ids))
     assert (a == customer_int_id(np.array(ids))).all() and len(np.unique(a)) == len(ids) and (a >= 0).all()
 
 
 def test_source_audit_accepts_fixture_and_rejects_missing_labels(amex_dir):
+    """Check detection of missing labels. / Проверяет обнаружение недостающих меток."""
     from riskembed.data.validation import audit_amex
 
     directory, _ = amex_dir
@@ -220,6 +233,7 @@ def test_source_audit_accepts_fixture_and_rejects_missing_labels(amex_dir):
 
 
 def test_pretraining_reads_only_selected_customers(amex_dir):
+    """Check pretraining customer isolation. / Проверяет изоляцию клиентов при предобучении."""
     from riskembed.encoder.pretrain import PretrainConfig, pretrain
     from riskembed.encoder.statements import crop_statements
 
@@ -231,6 +245,7 @@ def test_pretraining_reads_only_selected_customers(amex_dir):
     original_client = store.client
 
     def record_client(i):
+        """Record accessed customer indices. / Записывает индексы прочитанных клиентов."""
         accessed.append(i)
         return original_client(i)
 
@@ -239,12 +254,14 @@ def test_pretraining_reads_only_selected_customers(amex_dir):
                                   EncoderConfig(d_model=16, n_heads=2, n_layers=1, emb_dim=8, dropout=0.0))
     history = pretrain(model, store, collate_statements, crop_statements,
                        PretrainConfig(epochs=2, batch_size=4, max_steps_per_epoch=2, seed=7),
+                       # Mute training logs. / Отключает журнал обучения.
                        client_indices=indices, log=lambda _: None)
     assert accessed and set(accessed).issubset(set(indices))
     assert all(np.isfinite(epoch["loss"]) for epoch in history)
 
 
 def test_frozen_tokenizer_reproduces_training_store(amex_dir):
+    """Compare frozen and fitted tokenization. / Сверяет кодирование до и после сохранения словаря."""
     directory, _ = amex_dir
     ids = customer_int_id(pd.Series([_cid(i) for i in range(N_CUST)]))
     original, vocab = build_statement_store(directory / "train.parquet", ids[:30])

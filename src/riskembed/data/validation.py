@@ -14,6 +14,7 @@ EXPECTED_CUSTOMERS = 458_913
 
 
 def audit_amex(raw_dir: str | Path, require_full: bool = True) -> dict:
+    """Validate and fingerprint AmEx data. / Проверяет данные AmEx и вычисляет хеши."""
     raw = Path(raw_dir)
     parquet, labels = raw / "train.parquet", raw / "train_labels.csv"
     pf = pq.ParquetFile(parquet)
@@ -28,6 +29,7 @@ def audit_amex(raw_dir: str | Path, require_full: bool = True) -> dict:
         con.read_csv(str(labels), header=True).create_view("y")
 
         def query(sql):
+            """Fetch audit rows as dictionaries. / Возвращает строки проверки в виде словарей."""
             return con.execute(sql).df().to_dict("records")
 
         profile = query("""SELECT count(*) AS n_rows, count(DISTINCT customer_ID) AS customers,
@@ -69,6 +71,7 @@ def audit_amex(raw_dir: str | Path, require_full: bool = True) -> dict:
         }
     fingerprint = hashlib.sha256()
     with parquet.open("rb") as f:
+        # Read the next block. / Читает очередной блок.
         for block in iter(lambda: f.read(8 * 1024 * 1024), b""):
             fingerprint.update(block)
     label_hash = hashlib.sha256(labels.read_bytes()).hexdigest()

@@ -10,6 +10,7 @@ from riskembed.models.supervised import StatementClassifier, SupervisedConfig, f
 
 
 def tiny_classifier():
+    """Build a small test classifier. / Создаёт небольшой тестовый классификатор."""
     torch.manual_seed(4)
     vocab = TabularVocab(["P_2"], [], [[0.5]], [])
     encoder = CausalSequenceEncoder(StatementTokenizer(vocab, 8),
@@ -20,11 +21,13 @@ def tiny_classifier():
 
 
 def test_selected_checkpoint_and_serialization(tmp_path):
+    """Check checkpoint selection and serialization. / Проверяет выбор и сохранение лучших весов."""
     model, store = tiny_classifier()
     accessed = []
     original = store.client
 
     def client(i):
+        """Track customer history access. / Отслеживает чтение историй клиентов."""
         accessed.append(i)
         return original(i)
 
@@ -32,6 +35,7 @@ def test_selected_checkpoint_and_serialization(tmp_path):
     train, valid = np.arange(12), np.arange(12, 20)
     y_train, y_valid = train % 2, valid % 2
     info = fit_classifier(model, store, train, y_train, valid, y_valid,
+                          # Mute training logs. / Отключает журнал обучения.
                           SupervisedConfig(epochs=3, batch_size=4, patience=2), log=lambda _: None)
     assert set(accessed).issubset(set(np.concatenate([train, valid])))  # test clients 20..23 were never read
     score = predict_classifier(model, store, valid)
@@ -46,6 +50,7 @@ def test_selected_checkpoint_and_serialization(tmp_path):
 
 
 def test_padding_does_not_change_last_real_prediction():
+    """Check prediction invariance to padding. / Проверяет устойчивость прогноза к дополнению истории."""
     model, store = tiny_classifier()
     model.eval()
     short = store.client(0)
